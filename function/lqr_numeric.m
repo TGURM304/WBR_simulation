@@ -3,6 +3,7 @@ run('param_fit.m');
 run('lqr.m');
 h_l = l_l_val;
 h_r = l_r_val;
+use_static_geometry = false;
 run('lqr_point.m');
 A_L_num = A_k;
 B_L_num = B_k;

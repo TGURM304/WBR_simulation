@@ -17,10 +17,20 @@ if ~exist(output_dir, 'dir')
 end
 
 %% 2) 腿长采样范围定义
-h_min = 0.11;
-h_max = 0.33;
+h_min = min(l_1D_vec);
+h_max = max(l_1D_vec);
 h_ls = h_min:0.01:h_max;
 N = numel(h_ls);
+
+% 单独计算 param.m 中指定的静态构型，保留本地固定 K 接口。
+h_l = l_l_val;
+h_r = l_r_val;
+use_static_geometry = true;
+lqr_point;
+static_matrix_K = K_k;
+static_matrix_Ud = U_d_k;
+static_matrix_Xeq = X_eq_k;
+use_static_geometry = false;
 
 %% 3) 预分配结果容器（二维腿长网格）
 % 维度定义：A_L_grid(:,:,i,j) 对应 h_l = h_ls(i), h_r = h_ls(j)
@@ -132,6 +142,13 @@ fprintf(fileID,"%s","cost u:");
 fprintf(fileID,"[%f %f %f %f]\n",cost_u(1),cost_u(2),cost_u(3),cost_u(4));
 fprintf(fileID,"%s\n","*/");
 
+fprintf(fileID,'/* Fixed geometry from param.m, left %.6g m, right %.6g m. Ud already includes K*Xeq. */\n',l_l_val,l_r_val);
+fprintf(fileID,'static const float static_matrix_K[4][10] = {\n');
+fprintf(fileID,'    {%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g},\n',static_matrix_K.');
+fprintf(fileID,'};\n');
+fprintf(fileID,'static const float static_matrix_Ud[4] = {%.9g,%.9g,%.9g,%.9g};\n',static_matrix_Ud);
+fprintf(fileID,'static const float static_matrix_Xeq[10] = {%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g};\n',static_matrix_Xeq);
+fprintf(fileID,'/* Fitted leg length range [%.6g, %.6g] m. */\n',h_ls(1),h_ls(end));
 fprintf(fileID,"%s\n",'/* mature contorller LQR matrix polynomial coefficient */');
 fprintf(fileID,"%s\n",'static const float kMatureLqrPoly_whole[4][10][10] = {');
 for i=1:4
@@ -178,7 +195,12 @@ for i=1:10
 end
 fprintf(fileID,"%s\n",'};');
 
-fprintf(fileID,"%s\n",'/* mature contorller U_d matrix polynomial coefficient */');
+fprintf(fileID,"%s\n",'// x = 左虚拟腿长，y = 右虚拟腿长，单位 m，直接代入。');
+fprintf(fileID,"%s\n",'// 四行依次为左轮、右轮、左虚拟腿、右虚拟腿的控制偏置（N·m）。');
+fprintf(fileID,"%s\n",'// 系数顺序为 p00, p10, p01, p20, p11, p02, p30, p21, p12, p03。');
+fprintf(fileID,"%s\n",'// Ud[i] = p00 + p10*x + p01*y + p20*x*x + p11*x*y + p02*y*y');
+fprintf(fileID,"%s\n",'//       + p30*x*x*x + p21*x*x*y + p12*x*y*y + p03*y*y*y。');
+fprintf(fileID,"%s\n",'// Ud = Ueq + K*Xeq。静止时腿角指令为零，使用绝对状态，勿重复叠加平衡角。');
 fprintf(fileID,"%s\n",'static const float kU_dPoly_whole[4][10] = {');
 for i=1:4
 	fprintf(fileID,"    {%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g},\n",  ...
@@ -195,6 +217,7 @@ disp('头文件写入完成。');
 %% 7) 保存扫描结果
 ab_mat_file = fullfile(data_dir, 'AB_scan_leglength.mat');
 save(ab_mat_file, 'h_ls', ...
+     'static_matrix_K', 'static_matrix_Ud', 'static_matrix_Xeq', ...
 	 'A_L_grid', 'B_L_grid', ...
 	 'A_d_grid', 'B_d_grid', ...
 	 'U_d_grid', 'X_eq_grid', 'U_eq_grid', 'residual_grid', ...

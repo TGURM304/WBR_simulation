@@ -1,8 +1,14 @@
-% 给定 h_l、h_r 和一维拟合系数。lqr_fit 与 lqr_numeric 共用。
+% 固定 K 直接用静态参数，网格与单点复核使用一维拟合值。
 L = [h_l;h_r];
-lw = polyval(p_lw,L);
-lb = polyval(p_lb,L);
-Il = polyval(p_Ileg,L);
+if use_static_geometry
+    lw = [l_w_l_val;l_w_r_val];
+    lb = [l_b_l_val;l_b_r_val];
+    Il = [I_l_l_val;I_l_r_val];
+else
+    lw = polyval(p_lw,L);
+    lb = polyval(p_lb,L);
+    Il = polyval(p_Ileg,L);
+end
 [X_eq_k,U_eq_k] = solve_trim(L,lw,lb,[m_l_l_val;m_l_r_val],m_b_val,x_c_val,g_val);
 args_k = [g_val,R_w_val,R_l_val,L.',lw.',lb.',l_c_val,phi_c_val, ...
           m_w_val,m_l_l_val,m_l_r_val,m_b_val,I_w_val,Il.',I_b_val,I_zz_val,X_eq_k(5)];

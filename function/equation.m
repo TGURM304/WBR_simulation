@@ -160,7 +160,7 @@ F = lhs(eq_sub(:)) - rhs(eq_sub(:));
 
 % 3) 两侧等摆角 beta，机体水平，速度和加速度为零。
 % 先对独立的角度求偏导，再代入共同配平角。U 以常系数线性进入 F。
-syms beta real
+beta = sym('beta','real');
 aux_vars = [dtheta_w_l; dtheta_w_r; dtheta_l_l; dtheta_l_r; dtheta_b];
 at_rest = [ddTheta; aux_vars; U; X_sub];
 rest_values = [zeros(14,1); beta; beta; 0];
